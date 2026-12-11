@@ -1,6 +1,5 @@
-# [T.H.U.G.] [<TAG>] <Addon Name>
+# [T.H.U.G.] [TA] TankAddon [Changelog:]
 
-## [<YYYY.MM.DD>]
-[Changelog:]
+## [2026.12.11]
 
-- Initial release.
+- 
