@@ -1,0 +1,11 @@
+package-as: <Имя_папки_аддона>
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .github
+  - .gitignore
+  - README.md
+  - Source_Art
