@@ -1,4 +1,4 @@
-package-as: <Имя_папки_аддона>
+package-as: TankAddon
 
 manual-changelog:
   filename: CHANGELOG.md
