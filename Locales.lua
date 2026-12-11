@@ -5,7 +5,7 @@ ns.L = L
 
 -- Базовый английский (enUS / Default)
 L["ADDON_NAME"] = "TankAddon Re:IncarnateD"
-L["LOADED_MSG"] = "v%s loaded. Type /ta for commands."
+L["LOADED_MSG"] = "loaded, version |cffffd700%s|r. Type |cff00ccff/ta|r for commands."
 L["COMBAT_LOCKED"] = "Cannot change frames while in combat. Update queued."
 L["TEST_ON"] = "Test mode enabled (10 preview units)."
 L["TEST_OFF"] = "Test mode disabled."
@@ -50,7 +50,7 @@ L["COPY_URL_PROMPT"] = "Press Ctrl+C to copy the link:"
 
 -- Русская локализация (ruRU)
 if GetLocale() == "ruRU" then
-    L["LOADED_MSG"] = "версия %s загружена. Введите /ta для списка команд."
+    L["LOADED_MSG"] = "загружен, версия |cffffd700%s|r. Введите |cff00ccff/ta|r для списка команд."
     L["COMBAT_LOCKED"] = "Нельзя менять фреймы в бою. Обновление выполнится после боя."
     L["TEST_ON"] = "Тестовый режим включён (10 манекенов)."
     L["TEST_OFF"] = "Тестовый режим выключен."

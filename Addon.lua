@@ -366,20 +366,35 @@ badge:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
 badge:SetPoint("TOPLEFT", -3, 3)
 badge:Hide()
 button.badge = badge
-function button:SetThreatPercent(pct)
-local val = tonumber(pct) or 0
-if val < 0 then val = 0 end
-if val > 100 then val = 100 end
-self.threatBar:SetValue(val)
--- Светофор угрозы
-if val >= 100 then
-self.threatBar:SetStatusBarColor(0.95, 0.12, 0.12, 0.78) -- Красный: срыв агро!
-elseif val >= 80 then
-self.threatBar:SetStatusBarColor(1.0, 0.65, 0.0, 0.68)  -- Оранжевый: опасно
-else
-self.threatBar:SetStatusBarColor(0.1, 0.65, 0.95, 0.45) -- Спокойный синий
-end
-end
+        function button:SetThreatPercent(pct, status)
+            if pct == nil then
+                self.threatBar:SetValue(0)
+                self.threatBar:SetStatusBarColor(0.1, 0.65, 0.95, 0.45)
+                return
+            end
+
+            -- StatusBar:SetValue в Retail 12.1.7 напрямую принимает secret number
+            self.threatBar:SetValue(pct)
+
+            local level = nil
+            if status ~= nil and not (issecretvalue and issecretvalue(status)) then
+                level = status
+            elseif not (issecretvalue and issecretvalue(pct)) then
+                local num = tonumber(pct) or 0
+                if num >= 100 then level = 3
+                elseif num >= 80 then level = 2
+                else level = 0 end
+            end
+
+            if level == 3 then
+                self.threatBar:SetStatusBarColor(0.95, 0.12, 0.12, 0.78) -- Красный: срыв агро!
+            elseif level == 2 then
+                self.threatBar:SetStatusBarColor(1.0, 0.65, 0.0, 0.68)  -- Оранжевый: опасно
+            else
+                self.threatBar:SetStatusBarColor(0.1, 0.65, 0.95, 0.45) -- Спокойный синий
+            end
+        end
+
 function button:SetRole(role)
 if role == "TANK" then
 self.badge:SetTexCoord(0, 19/64, 22/64, 41/64)
@@ -552,13 +567,16 @@ btn.unit = unit
 btn.text:SetText(uData.name or unit)
 btn:SetUnitNameColor(uData.class)
 btn:SetRole(uData.role)
--- Только ЛКМ (type1), ПКМ не назначаем
-btn:SetAttribute("type1", "macro")
-if isTankCapable then
-btn:SetAttribute("macrotext1", format("/cast [@%s,harm,nodead] %s", uData.target, tauntSpellName))
-else
-btn:SetAttribute("macrotext1", format("/assist %s", unit))
-end
+            -- ЛКМ (type1): провокация цели союзника (или /assist для не-танка)
+            -- ПКМ (type2): взять в таргет противника союзника без траты провокации
+            btn:SetAttribute("type1", "macro")
+            btn:SetAttribute("type2", "macro")
+            if isTankCapable then
+                btn:SetAttribute("macrotext1", format("/cast [@%s,harm,nodead] %s", uData.target, tauntSpellName))
+            else
+                btn:SetAttribute("macrotext1", format("/assist %s", unit))
+            end
+            btn:SetAttribute("macrotext2", format("/target [@%s,harm,nodead]\n/assist [noexists] %s", uData.target, unit))
 btn:Show()
 idx = idx + 1
 end
@@ -570,21 +588,76 @@ self.GroupFrame:Hide()
 end
 self:UpdateUnitFramesThreat()
 end
+local function SafeGetUnitThreat(unit, target)
+    if not UnitExists(unit) then return 0, 0 end
+
+    local pct, status = nil, nil
+
+    -- 1. Проверяем цель самого союзника (party1target / raid1target)
+    if UnitExists(target) and UnitDetailedThreatSituation then
+        local ok, _, st, tp = pcall(UnitDetailedThreatSituation, unit, target)
+        if ok then
+            status = st
+            pct = tp
+        end
+    end
+
+    -- 2. Если у союзника ещё нет target, ищем угрозу на текущем таргете игрока и неймплейтах вокруг
+    if status == nil and UnitDetailedThreatSituation then
+        if UnitExists("target") and UnitCanAttack("player", "target") then
+            local ok, _, st, tp = pcall(UnitDetailedThreatSituation, unit, "target")
+            if ok and (st ~= nil or tp ~= nil) then
+                status = st
+                pct = tp
+            end
+        end
+    end
+
+    if status == nil and UnitDetailedThreatSituation then
+        for i = 1, 20 do
+            local np = "nameplate" .. i
+            if UnitExists(np) and UnitCanAttack("player", np) then
+                local ok, _, st, tp = pcall(UnitDetailedThreatSituation, unit, np)
+                if ok and (st ~= nil or tp ~= nil) then
+                    status = st
+                    pct = tp
+                    break
+                end
+            end
+        end
+    end
+
+    -- 3. Общий статус угрозы союзника (работает мгновенно при пуле NPC-соратником)
+    if status == nil and UnitThreatSituation then
+        local ok, st = pcall(UnitThreatSituation, unit)
+        if ok then
+            status = st
+        end
+    end
+
+    if pct == nil and status ~= nil and not (issecretvalue and issecretvalue(status)) then
+        if status == 3 then pct = 100
+        elseif status == 2 then pct = 85
+        elseif status == 1 then pct = 60
+        else pct = 0 end
+    end
+
+    return pct or 0, status
+end
+
 function addon:UpdateUnitFramesThreat()
-if self.testMode or not self.GroupFrame then return end
-for i = 1, maxUnitFrames do
-local btn = self.GroupFrame.unitFrames[i]
-if btn and btn:IsShown() and btn.unit and groupGuidList[btn.unit] then
-local target = groupGuidList[btn.unit].target
-if UnitExists(btn.unit) and UnitExists(target) then
-local _, _, threatPct = UnitDetailedThreatSituation(btn.unit, target)
-btn:SetThreatPercent(threatPct or 0)
-else
-btn:SetThreatPercent(0)
+    if self.testMode or not self.GroupFrame then return end
+
+    for i = 1, maxUnitFrames do
+        local btn = self.GroupFrame.unitFrames[i]
+        if btn and btn:IsShown() and btn.unit and groupGuidList[btn.unit] then
+            local target = groupGuidList[btn.unit].target
+            local pct, status = SafeGetUnitThreat(btn.unit, target)
+            btn:SetThreatPercent(pct, status)
+        end
+    end
 end
-end
-end
-end
+
 -- =========================================================================
 -- События клиента
 -- =========================================================================
@@ -598,65 +671,102 @@ addon:RegisterEvent("PLAYER_REGEN_ENABLED")
 addon:RegisterEvent("PLAYER_REGEN_DISABLED")
 pcall(function() addon:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED") end)
 pcall(function() addon:RegisterEvent("SPELLS_CHANGED") end)
+
 addon:SetScript("OnEvent", function(self, event, ...)
-if self[event] then
-self[event](self, ...)
-end
+    if self[event] then
+        self[event](self, ...)
+    end
 end)
+
 function addon:ADDON_LOADED(loadedName)
-if loadedName ~= addonName then return end
-TankAddonVars = CopyDefaults(Data.Defaults, TankAddonVars or {})
-self.db = TankAddonVars
-Options:CreatePanel(self)
-self:CreateMinimapButton()
-self:CreateFrames()
-self:Print(format(L["LOADED_MSG"], version))
+    if loadedName ~= addonName then return end
+    TankAddonVars = CopyDefaults(Data.Defaults, TankAddonVars or {})
+    self.db = TankAddonVars
+    Options:CreatePanel(self)
+    self:CreateMinimapButton()
+    self:CreateFrames()
+    self:Print(format(L["LOADED_MSG"], version))
 end
+
 function addon:PLAYER_LOGOUT()
-TankAddonVars = self.db
+    TankAddonVars = self.db
 end
+
 function addon:PLAYER_ENTERING_WORLD()
-self:UpdatePlayerSpec()
-self:UpdatePlayerGroupState()
-self:UpdateGroupGuidList()
-self:UpdateGroupFrameUnits()
+    self:UpdatePlayerSpec()
+    self:UpdatePlayerGroupState()
+    self:UpdateGroupGuidList()
+    self:UpdateGroupFrameUnits()
 end
+
 function addon:PLAYER_SPECIALIZATION_CHANGED(unit)
-if unit == "player" then
-self:UpdatePlayerSpec()
-self:UpdateGroupFrameUnits()
+    if unit == "player" then
+        self:UpdatePlayerSpec()
+        self:UpdateGroupFrameUnits()
+    end
 end
-end
+
 function addon:SPELLS_CHANGED()
-self:UpdatePlayerSpec()
-self:UpdateGroupFrameUnits()
+    self:UpdatePlayerSpec()
+    self:UpdateGroupFrameUnits()
 end
+
 function addon:GROUP_ROSTER_UPDATE()
-self:UpdatePlayerGroupState()
-self:UpdateGroupGuidList()
-self:UpdateGroupFrameUnits()
+    self:UpdatePlayerGroupState()
+    self:UpdateGroupGuidList()
+    self:UpdateGroupFrameUnits()
 end
+
 function addon:UNIT_THREAT_LIST_UPDATE()
-self:UpdateUnitFramesThreat()
+    self:UpdateUnitFramesThreat()
 end
+
 function addon:UNIT_THREAT_SITUATION_UPDATE()
-self:UpdateUnitFramesThreat()
+    self:UpdateUnitFramesThreat()
 end
+
 function addon:PLAYER_REGEN_DISABLED()
-if self.testMode then return end
-if self.db.enabled and CountPairs(groupGuidList) > 0 and self.GroupFrame then
-self.GroupFrame:Show()
+    if self.testMode then return end
+    if self.db.enabled and CountPairs(groupGuidList) > 0 and self.GroupFrame then
+        self.GroupFrame:Show()
+    end
 end
-end
+
 function addon:PLAYER_REGEN_ENABLED()
-if self.pendingUpdate then
-self.pendingUpdate = false
-self:UpdateGroupGuidList()
-self:UpdateGroupFrameUnits()
-else
-self:UpdateUnitFramesThreat()
-if not self.testMode and (not self.db.always_show or not self.db.enabled) and self.GroupFrame then
-self.GroupFrame:Hide()
+    if self.pendingUpdate then
+        self.pendingUpdate = false
+        self:UpdateGroupGuidList()
+        self:UpdateGroupFrameUnits()
+    else
+        self:UpdateUnitFramesThreat()
+        if not self.testMode and (not self.db.always_show or not self.db.enabled) and self.GroupFrame then
+            self.GroupFrame:Hide()
+        end
+    end
 end
+
+local function IsAnyGroupMemberInCombat()
+    if InCombatLockdown() then return true end
+    for unit in pairs(groupGuidList) do
+        if UnitExists(unit) and UnitAffectingCombat(unit) then
+            return true
+        end
+    end
+    return false
 end
-end
+
+local threatElapsed = 0
+addon:SetScript("OnUpdate", function(self, elapsed)
+    if self.testMode or not self.GroupFrame or not self.GroupFrame:IsShown() then
+        return
+    end
+    if not IsAnyGroupMemberInCombat() then
+        return
+    end
+    threatElapsed = threatElapsed + elapsed
+    if threatElapsed >= 0.20 then
+        threatElapsed = 0
+        self:UpdateUnitFramesThreat()
+    end
+end)
+
