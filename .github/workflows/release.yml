@@ -16,6 +16,6 @@ jobs:
       - name: Run BigWigsMods Packager
         uses: BigWigsMods/packager@v2
         with:
-          args: -n "{package-name}-{project-version}:{package-name}-{project-version}.zip"
+          args: -n "TankAddon-{project-version}:TankAddon-{project-version}.zip"
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
