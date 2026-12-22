@@ -1,5 +1,9 @@
 # [T.H.U.G.] [TA] TankAddon Changelog:
 
+## [2026.12.23]
+
+- Toc update
+
 ## [2026.12.11]
 
 - Added full support for World of Warcraft Retail (12.1.7) and Classic Era / Forever (1.60.1).

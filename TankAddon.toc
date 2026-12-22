@@ -1,12 +1,13 @@
 ## Interface: 120107, 16001
 ## Title: |cffffd700[T.H.U.G.]|r |cff00ccff[TA] TankAddon|r |cffff9900Re:IncarnateD|r
-## Version: 2026.12.11
+## Version: 2026.12.23
 ## Notes: Taunt target of high threat party/raid members with one click.
 ## Notes-ruRU: Провокация цели сопартийцев с высокой угрозой в один клик.
 ## Author: The Notorious T.H.U.G. [R:ID] (Original: sbd74)
 ## Category: [T.H.U.G.]
 # ## Group: Interface
 ## X-Curse-Project-ID: 1805473
+## X-Wago-ID: kNMWdEKz
 ## IconTexture: Interface\AddOns\TankAddon\Media\icon
 ## AddonCompartmentFunc: TA_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: TA_OnAddonCompartmentEnter
